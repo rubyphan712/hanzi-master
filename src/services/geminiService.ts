@@ -113,14 +113,55 @@ Lưu ý:
 }
 
 async function runGeminiRequest(ai: GoogleGenAI, model: string, prompt: string) {
-  return ai.models.generateContent({
+  return ai.interactions.create({
     model,
-    contents: prompt,
-    config: {
-      tools: [{ googleSearch: {} }],
+    input: prompt,
+    tools: [{ type: 'google_search' }],
+    generation_config: {
       temperature: 0.4,
     },
+    store: false,
   });
+}
+
+function extractGroundingSources(interaction: unknown): GroundingSource[] {
+  const sources: GroundingSource[] = [];
+  const seen = new Set<string>();
+
+  const addSource = (uri?: string, title?: string) => {
+    if (!uri || seen.has(uri)) return;
+    seen.add(uri);
+    let fallbackTitle = uri;
+    try {
+      fallbackTitle = new URL(uri).hostname;
+    } catch {
+      // Keep raw URI if not parseable
+    }
+    sources.push({ uri, title: title || fallbackTitle });
+  };
+
+  const steps = (interaction as { steps?: Array<Record<string, unknown>> })?.steps || [];
+  for (const step of steps) {
+    if (step.type === 'model_output' && Array.isArray(step.content)) {
+      for (const block of step.content as Array<Record<string, unknown>>) {
+        if (Array.isArray(block.annotations)) {
+          for (const ann of block.annotations as Array<Record<string, unknown>>) {
+            const url = (ann.url || ann.uri) as string | undefined;
+            const title = ann.title as string | undefined;
+            if (url) addSource(url, title);
+          }
+        }
+      }
+    } else if (step.type === 'google_search_result' && Array.isArray(step.result)) {
+      for (const item of step.result as Array<Record<string, unknown>>) {
+        const url = (item.url || item.uri) as string | undefined;
+        const title = item.title as string | undefined;
+        if (url) addSource(url, title);
+      }
+    }
+  }
+
+  return sources.slice(0, 4);
 }
 
 export async function analyzeChineseQuery(
@@ -135,20 +176,20 @@ export async function analyzeChineseQuery(
   const ai = new GoogleGenAI({ apiKey });
   const prompt = buildLookupPrompt(query, options?.askNewStoryForChar);
 
-  let response;
+  let interaction;
   try {
-    response = await runGeminiRequest(ai, PRIMARY_MODEL, prompt);
+    interaction = await runGeminiRequest(ai, PRIMARY_MODEL, prompt);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // Fallback to fast model if primary model is unavailable on the user's tier
     if (/not found|404|unsupported|permission/i.test(msg)) {
-      response = await runGeminiRequest(ai, FALLBACK_MODEL, prompt);
+      interaction = await runGeminiRequest(ai, FALLBACK_MODEL, prompt);
     } else {
       throw err;
     }
   }
 
-  const rawText = response.text || '';
+  const rawText = interaction.output_text || '';
   if (!rawText.trim()) {
     throw new Error('Gemini không trả về dữ liệu. Vui lòng thử lại.');
   }
@@ -161,29 +202,7 @@ export async function analyzeChineseQuery(
     throw new Error('Không thể đọc định dạng phản hồi từ Gemini. Vui lòng bấm Thử lại.');
   }
 
-  // Extract grounding sources if available
-  const sources: GroundingSource[] = [];
-  const candidate = response.candidates?.[0] as
-    | {
-        groundingMetadata?: {
-          groundingChunks?: Array<{ web?: { uri?: string; title?: string } }>;
-        };
-      }
-    | undefined;
-
-  const chunks = candidate?.groundingMetadata?.groundingChunks || [];
-  const seenUris = new Set<string>();
-  for (const chunk of chunks) {
-    const uri = chunk.web?.uri;
-    const title = chunk.web?.title;
-    if (uri && !seenUris.has(uri)) {
-      seenUris.add(uri);
-      sources.push({
-        uri,
-        title: title || new URL(uri).hostname,
-      });
-    }
-  }
+  const sources = extractGroundingSources(interaction);
 
   const rawChars = Array.isArray(parsed.characters) ? parsed.characters : [];
   const characters = rawChars.map((item: Record<string, unknown>) => {
