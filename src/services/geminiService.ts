@@ -7,11 +7,16 @@ const PRIMARY_MODEL = 'gemini-4-hydrogen';
 const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 
 export function resolveApiKey(): string {
+  // Always prioritize a user-provided key so users can bypass AI Studio's restricted preview proxy.
+  const userKey = getStoredUserApiKey();
+  if (userKey) {
+    return userKey;
+  }
   const envKey = process.env.API_KEY || process.env.GEMINI_API_KEY || '';
   if (envKey && envKey !== 'your_gemini_api_key_here') {
     return envKey;
   }
-  return getStoredUserApiKey();
+  return '';
 }
 
 function extractJsonBlock(rawText: string): string {
@@ -123,15 +128,26 @@ async function runGeminiRequest(apiKey: string, model: string, prompt: string) {
     store: false,
   };
 
-  // Google AI Studio proxy routes Interactions API under v1beta; fall back to v1 if needed.
-  const aiBeta = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+  // Try default v1 Interactions API first, then v1beta as fallback.
+  const aiV1 = new GoogleGenAI({ apiKey });
   try {
-    return await aiBeta.interactions.create(payload);
+    return await aiV1.interactions.create(payload);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    if (/404|unsupported.*path|v1beta/i.test(msg)) {
-      const aiV1 = new GoogleGenAI({ apiKey });
-      return await aiV1.interactions.create(payload);
+    if (/404|unsupported.*path/i.test(msg)) {
+      const aiBeta = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+      try {
+        return await aiBeta.interactions.create(payload);
+      } catch (betaErr) {
+        const betaMsg = betaErr instanceof Error ? betaErr.message : String(betaErr);
+        if (/404|unsupported.*path|PROXY_GENERATION_DISABLED/i.test(betaMsg)) {
+          throw new Error('PROXY_BLOCKED');
+        }
+        throw betaErr;
+      }
+    }
+    if (/PROXY_GENERATION_DISABLED/i.test(msg)) {
+      throw new Error('PROXY_BLOCKED');
     }
     throw err;
   }

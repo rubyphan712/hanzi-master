@@ -37,13 +37,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [lastQuery, setLastQuery] = useState('');
   const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
-
-  const hasEnvKey = Boolean(
-    process.env.API_KEY && process.env.API_KEY !== 'your_gemini_api_key_here'
-  );
+  const [proxyBlocked, setProxyBlocked] = useState(false);
 
   const runLookup = async (query: string, forceFresh = false) => {
     setError(null);
+    setProxyBlocked(false);
     setLastQuery(query);
     setActiveTab('lookup');
 
@@ -72,6 +70,11 @@ export default function App() {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi tra cứu.';
       if (msg === 'MISSING_API_KEY') {
         setIsKeyModalOpen(true);
+      } else if (msg === 'PROXY_BLOCKED') {
+        setProxyBlocked(true);
+        setError(
+          'Proxy xem trước của Google AI Studio đang chặn gọi API trực tiếp. Hãy bấm "Nhập API Key" để dán Gemini API Key miễn phí của bạn, hoặc Deploy lên Cloud Run / Vercel.'
+        );
       } else {
         setError(msg);
       }
@@ -170,17 +173,15 @@ export default function App() {
               </button>
             </nav>
 
-            {!hasEnvKey && (
-              <button
-                type="button"
-                onClick={() => setIsKeyModalOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6dfd5] bg-white px-3 py-2 text-xs font-semibold text-[#5c5349] transition hover:border-[#b83227] hover:text-[#b83227]"
-                title="Cấu hình Gemini API Key"
-              >
-                <KeyRound className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">API Key</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setIsKeyModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6dfd5] bg-white px-3 py-2 text-xs font-semibold text-[#5c5349] transition hover:border-[#b83227] hover:text-[#b83227]"
+              title="Cấu hình Gemini API Key"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">API Key</span>
+            </button>
           </div>
         </div>
       </header>
@@ -235,16 +236,28 @@ export default function App() {
                     <p className="mt-0.5 text-xs text-red-800">{error}</p>
                   </div>
                 </div>
-                {lastQuery && (
-                  <button
-                    type="button"
-                    onClick={() => runLookup(lastQuery, true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Thử lại
-                  </button>
-                )}
+                <div className="flex items-center gap-2">
+                  {proxyBlocked && (
+                    <button
+                      type="button"
+                      onClick={() => setIsKeyModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#b83227] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#9c271d]"
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Nhập API Key
+                    </button>
+                  )}
+                  {lastQuery && (
+                    <button
+                      type="button"
+                      onClick={() => runLookup(lastQuery, true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-red-800"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Thử lại
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
