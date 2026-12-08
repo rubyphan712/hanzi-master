@@ -165,18 +165,20 @@ export function PhraseOverview({
       {data.sources.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-t border-[#f0eae1] pt-3 text-[11px] text-[#8c8175]">
           <span className="font-semibold">Nguồn Internet (Google Search):</span>
-          {data.sources.map((src, idx) => (
-            <a
-              key={idx}
-              href={src.uri}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md bg-[#f4efe7] px-2 py-0.5 text-[#5c5349] transition hover:bg-[#e8dfd3] hover:text-[#1f1d1a]"
-            >
-              <span className="max-w-[180px] truncate">{src.title}</span>
-              <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-            </a>
-          ))}
+          {data.sources
+            .filter((src) => /^https?:\/\//i.test(src.uri))
+            .map((src, idx) => (
+              <a
+                key={idx}
+                href={src.uri}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md bg-[#f4efe7] px-2 py-0.5 text-[#5c5349] transition hover:bg-[#e8dfd3] hover:text-[#1f1d1a]"
+              >
+                <span className="max-w-[180px] truncate">{src.title}</span>
+                <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+              </a>
+            ))}
         </div>
       )}
     </section>

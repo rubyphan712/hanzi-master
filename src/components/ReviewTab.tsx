@@ -35,19 +35,24 @@ export function ReviewTab({
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [score, setScore] = useState(0);
 
-  const safeCardIndex = savedList.length > 0 ? cardIndex % savedList.length : 0;
-  const currentCard = savedList[safeCardIndex];
+  const validSaved = useMemo(
+    () => savedList.filter((item): item is PhraseAnalysis => Boolean(item && item.hanzi)),
+    [savedList]
+  );
 
-  const quizTarget = savedList.length > 0 ? savedList[quizIndex % savedList.length] : null;
+  const safeCardIndex = validSaved.length > 0 ? cardIndex % validSaved.length : 0;
+  const currentCard = validSaved[safeCardIndex];
+
+  const quizTarget = validSaved.length > 0 ? validSaved[quizIndex % validSaved.length] : null;
 
   const quizOptions = useMemo(() => {
-    if (!quizTarget || savedList.length < 2) return [];
-    const others = savedList.filter((item) => item.hanzi !== quizTarget.hanzi);
+    if (!quizTarget || validSaved.length < 2) return [];
+    const others = validSaved.filter((item) => item.hanzi !== quizTarget.hanzi);
     const shuffledOthers = [...others].sort(() => Math.random() - 0.5).slice(0, 3);
     return [quizTarget, ...shuffledOthers].sort(() => Math.random() - 0.5);
-  }, [quizTarget, savedList, quizIndex]);
+  }, [quizTarget, validSaved, quizIndex]);
 
-  if (savedList.length === 0) {
+  if (validSaved.length === 0) {
     return (
       <section className="rounded-2xl border border-[#e6dfd5] bg-white p-10 text-center shadow-sm">
         <BookMarked className="mx-auto h-10 w-10 text-[#c9b9a6]" />
@@ -74,7 +79,7 @@ export function ReviewTab({
                 : 'bg-[#faf8f4] text-[#4a423a] hover:bg-[#f0eae1]'
             }`}
           >
-            Danh sách ({savedList.length})
+            Danh sách ({validSaved.length})
           </button>
           <button
             type="button"
@@ -117,7 +122,7 @@ export function ReviewTab({
       {/* Mode 1: List */}
       {mode === 'list' && (
         <div className="grid gap-3 sm:grid-cols-2">
-          {savedList.map((item) => (
+          {validSaved.map((item) => (
             <div
               key={item.hanzi}
               className="flex items-start justify-between gap-3 rounded-2xl border border-[#e6dfd5] bg-white p-4 shadow-xs transition hover:border-[#c9b9a6]"
@@ -240,7 +245,7 @@ export function ReviewTab({
             <button
               type="button"
               onClick={() => {
-                setCardIndex((i) => (i - 1 + savedList.length) % savedList.length);
+                setCardIndex((i) => (i - 1 + validSaved.length) % validSaved.length);
                 setIsFlipped(false);
               }}
               className="inline-flex items-center gap-1 rounded-xl border border-[#e6dfd5] bg-white px-4 py-2 text-sm font-semibold text-[#3d362f] hover:bg-[#faf8f4]"
@@ -254,12 +259,12 @@ export function ReviewTab({
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6f655a] hover:text-[#b83227]"
             >
               <RotateCw className="h-3.5 w-3.5" />
-              Thẻ {safeCardIndex + 1} / {savedList.length}
+              Thẻ {safeCardIndex + 1} / {validSaved.length}
             </button>
             <button
               type="button"
               onClick={() => {
-                setCardIndex((i) => (i + 1) % savedList.length);
+                setCardIndex((i) => (i + 1) % validSaved.length);
                 setIsFlipped(false);
               }}
               className="inline-flex items-center gap-1 rounded-xl border border-[#e6dfd5] bg-white px-4 py-2 text-sm font-semibold text-[#3d362f] hover:bg-[#faf8f4]"
@@ -274,7 +279,7 @@ export function ReviewTab({
       {/* Mode 3: Listen & Choose Quiz */}
       {mode === 'quiz' && (
         <div className="mx-auto max-w-xl rounded-2xl border border-[#e6dfd5] bg-white p-6 shadow-sm">
-          {savedList.length < 2 ? (
+          {validSaved.length < 2 ? (
             <p className="py-6 text-center text-sm text-[#6f655a]">
               Hãy lưu ít nhất <strong>2 từ</strong> vào Sổ từ để bắt đầu trò chơi Nghe &amp; Chọn chữ.
             </p>

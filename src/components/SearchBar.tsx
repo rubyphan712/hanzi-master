@@ -76,23 +76,28 @@ export function SearchBar({
         ))}
       </div>
 
-      {history.length > 0 && (
+      {history.some((item) => Boolean(item && item.hanzi)) && (
         <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-[#f0eae1] pt-3 text-xs text-[#6f655a]">
           <span className="inline-flex items-center gap-1 font-medium">
             <Clock className="h-3.5 w-3.5" />
             Gần đây:
           </span>
-          {history.slice(0, 8).map((item) => (
-            <button
-              key={item.hanzi}
-              type="button"
-              onClick={() => onSelectHistory(item)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-[#f4efe7] px-2.5 py-1 text-[#3a332c] transition hover:border-[#d9cfc1] hover:bg-[#ece4d8]"
-            >
-              <span className="font-hanzi text-sm font-medium">{item.hanzi}</span>
-              <span className="max-w-[110px] truncate text-[#7c7166]">{item.hanViet || item.meaningVi}</span>
-            </button>
-          ))}
+          {history
+            .filter((item): item is PhraseAnalysis => Boolean(item && item.hanzi))
+            .slice(0, 8)
+            .map((item, idx) => (
+              <button
+                key={`${item.hanzi}-${idx}`}
+                type="button"
+                onClick={() => onSelectHistory(item)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-transparent bg-[#f4efe7] px-2.5 py-1 text-[#3a332c] transition hover:border-[#d9cfc1] hover:bg-[#ece4d8]"
+              >
+                <span className="font-hanzi text-sm font-medium">{item.hanzi}</span>
+                <span className="max-w-[110px] truncate text-[#7c7166]">
+                  {item.hanViet || item.meaningVi}
+                </span>
+              </button>
+            ))}
         </div>
       )}
     </section>

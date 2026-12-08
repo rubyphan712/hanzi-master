@@ -2,20 +2,49 @@ import type { PhraseAnalysis } from '../types';
 
 const HISTORY_KEY = 'hanzi_master_history_v1';
 const SAVED_KEY = 'hanzi_master_saved_v1';
-const USER_API_KEY_STORAGE = 'hanzi_master_user_api_key';
 const MAX_HISTORY = 30;
 
-export function loadHistory(): PhraseAnalysis[] {
+export function isValidPhraseAnalysis(value: unknown): value is PhraseAnalysis {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.hanzi === 'string' &&
+    candidate.hanzi.trim().length > 0 &&
+    Array.isArray(candidate.characters)
+  );
+}
+
+function loadList(storageKey: string): PhraseAnalysis[] {
   try {
-    const raw = localStorage.getItem(HISTORY_KEY);
-    return raw ? (JSON.parse(raw) as PhraseAnalysis[]) : [];
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) {
+      localStorage.removeItem(storageKey);
+      return [];
+    }
+    const valid = parsed.filter(isValidPhraseAnalysis);
+    if (valid.length !== parsed.length) {
+      localStorage.setItem(storageKey, JSON.stringify(valid));
+    }
+    return valid;
   } catch {
     return [];
   }
 }
 
+export function loadHistory(): PhraseAnalysis[] {
+  return loadList(HISTORY_KEY);
+}
+
 export function saveToHistory(entry: PhraseAnalysis): PhraseAnalysis[] {
-  const existing = loadHistory().filter((item) => item.hanzi !== entry.hanzi);
+  const current = loadHistory();
+  if (!isValidPhraseAnalysis(entry)) {
+    return current;
+  }
+  const existing = current.filter((item) => item.hanzi !== entry.hanzi);
   const updated = [entry, ...existing].slice(0, MAX_HISTORY);
   try {
     localStorage.setItem(HISTORY_KEY, JSON.stringify(updated));
@@ -32,17 +61,12 @@ export function findInCache(query: string): PhraseAnalysis | undefined {
   return all.find(
     (item) =>
       item.hanzi === query.trim() ||
-      item.query.trim().toLowerCase() === normalized
+      (typeof item.query === 'string' && item.query.trim().toLowerCase() === normalized)
   );
 }
 
 export function loadSaved(): PhraseAnalysis[] {
-  try {
-    const raw = localStorage.getItem(SAVED_KEY);
-    return raw ? (JSON.parse(raw) as PhraseAnalysis[]) : [];
-  } catch {
-    return [];
-  }
+  return loadList(SAVED_KEY);
 }
 
 export function toggleSavedPhrase(entry: PhraseAnalysis): {
@@ -50,6 +74,9 @@ export function toggleSavedPhrase(entry: PhraseAnalysis): {
   isSaved: boolean;
 } {
   const current = loadSaved();
+  if (!isValidPhraseAnalysis(entry)) {
+    return { savedList: current, isSaved: false };
+  }
   const exists = current.some((item) => item.hanzi === entry.hanzi);
   const updated = exists
     ? current.filter((item) => item.hanzi !== entry.hanzi)
@@ -64,6 +91,9 @@ export function toggleSavedPhrase(entry: PhraseAnalysis): {
 
 export function updateSavedEntry(entry: PhraseAnalysis): PhraseAnalysis[] {
   const current = loadSaved();
+  if (!isValidPhraseAnalysis(entry)) {
+    return current;
+  }
   const exists = current.some((item) => item.hanzi === entry.hanzi);
   if (!exists) return current;
   const updated = current.map((item) => (item.hanzi === entry.hanzi ? entry : item));
@@ -73,24 +103,4 @@ export function updateSavedEntry(entry: PhraseAnalysis): PhraseAnalysis[] {
     // Ignore storage quota errors
   }
   return updated;
-}
-
-export function getStoredUserApiKey(): string {
-  try {
-    return localStorage.getItem(USER_API_KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setStoredUserApiKey(key: string): void {
-  try {
-    if (key.trim()) {
-      localStorage.setItem(USER_API_KEY_STORAGE, key.trim());
-    } else {
-      localStorage.removeItem(USER_API_KEY_STORAGE);
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
 }

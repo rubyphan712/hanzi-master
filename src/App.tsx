@@ -2,14 +2,13 @@ import { useState } from 'react';
 import {
   AlertTriangle,
   BookMarked,
-  KeyRound,
   Loader2,
   RotateCcw,
   Search,
   Sparkles,
 } from 'lucide-react';
 import type { PhraseAnalysis } from './types';
-import { analyzeChineseQuery, resolveApiKey } from './services/geminiService';
+import { analyzeChineseQuery } from './services/geminiService';
 import {
   findInCache,
   loadHistory,
@@ -22,7 +21,6 @@ import { SearchBar } from './components/SearchBar';
 import { PhraseOverview } from './components/PhraseOverview';
 import { CharacterDetail } from './components/CharacterDetail';
 import { ReviewTab } from './components/ReviewTab';
-import { ApiKeyModal } from './components/ApiKeyModal';
 
 type ActiveTab = 'lookup' | 'review';
 
@@ -36,12 +34,9 @@ export default function App() {
   const [isRefreshingMnemonic, setIsRefreshingMnemonic] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastQuery, setLastQuery] = useState('');
-  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
-  const [proxyBlocked, setProxyBlocked] = useState(false);
 
   const runLookup = async (query: string, forceFresh = false) => {
     setError(null);
-    setProxyBlocked(false);
     setLastQuery(query);
     setActiveTab('lookup');
 
@@ -54,11 +49,6 @@ export default function App() {
       }
     }
 
-    if (!resolveApiKey()) {
-      setIsKeyModalOpen(true);
-      return;
-    }
-
     setIsLoading(true);
     try {
       const result = await analyzeChineseQuery(query);
@@ -68,16 +58,7 @@ export default function App() {
       setSavedList(updateSavedEntry(result));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Có lỗi xảy ra khi tra cứu.';
-      if (msg === 'MISSING_API_KEY') {
-        setIsKeyModalOpen(true);
-      } else if (msg === 'PROXY_BLOCKED') {
-        setProxyBlocked(true);
-        setError(
-          'Proxy xem trước của Google AI Studio đang chặn gọi API trực tiếp. Hãy bấm "Nhập API Key" để dán Gemini API Key miễn phí của bạn, hoặc Deploy lên Cloud Run / Vercel.'
-        );
-      } else {
-        setError(msg);
-      }
+      setError(msg);
     } finally {
       setIsLoading(false);
     }
@@ -85,10 +66,6 @@ export default function App() {
 
   const handleRefreshMnemonic = async (char: string) => {
     if (!currentPhrase || isRefreshingMnemonic) return;
-    if (!resolveApiKey()) {
-      setIsKeyModalOpen(true);
-      return;
-    }
 
     setIsRefreshingMnemonic(true);
     setError(null);
@@ -172,16 +149,6 @@ export default function App() {
                 )}
               </button>
             </nav>
-
-            <button
-              type="button"
-              onClick={() => setIsKeyModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#e6dfd5] bg-white px-3 py-2 text-xs font-semibold text-[#5c5349] transition hover:border-[#b83227] hover:text-[#b83227]"
-              title="Cấu hình Gemini API Key"
-            >
-              <KeyRound className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">API Key</span>
-            </button>
           </div>
         </div>
       </header>
@@ -237,16 +204,6 @@ export default function App() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {proxyBlocked && (
-                    <button
-                      type="button"
-                      onClick={() => setIsKeyModalOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#b83227] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#9c271d]"
-                    >
-                      <KeyRound className="h-3.5 w-3.5" />
-                      Nhập API Key
-                    </button>
-                  )}
                   {lastQuery && (
                     <button
                       type="button"
@@ -315,16 +272,6 @@ export default function App() {
           />
         )}
       </main>
-
-      <ApiKeyModal
-        isOpen={isKeyModalOpen}
-        onClose={() => setIsKeyModalOpen(false)}
-        onSaved={() => {
-          if (lastQuery) {
-            runLookup(lastQuery, false);
-          }
-        }}
-      />
     </div>
   );
 }
