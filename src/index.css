@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.font-hanzi {
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', 'Hiragino Sans GB', sans-serif;
+}
+
+/* Tianzige (田字格) traditional Chinese character grid */
+.tianzige {
+  position: relative;
+  background-color: #fffdf9;
+  border: 2px solid #d9cfc1;
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 0.5px), #e8dfd3 calc(50% - 0.5px), #e8dfd3 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), #e8dfd3 calc(50% - 0.5px), #e8dfd3 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(45deg, transparent calc(50% - 0.5px), #f1eae0 calc(50% - 0.5px), #f1eae0 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(-45deg, transparent calc(50% - 0.5px), #f1eae0 calc(50% - 0.5px), #f1eae0 calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}

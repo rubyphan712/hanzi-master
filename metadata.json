@@ -1,0 +1,7 @@
+{
+  "name": "Hán Tự Chiết Tự & Phát Âm",
+  "description": "Ứng dụng học chữ Hán bằng Gemini + Google Search: giải thích logic ghép nghĩa cụm từ, phân tích bộ thủ 100% tiếng Việt, mẹo nhớ chiết tự và luyện phát âm zh-CN.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
