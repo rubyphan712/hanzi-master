@@ -112,16 +112,29 @@ Lưu ý:
 - Trường "pinyin" của cả cụm từ nên tách bằng dấu cách giữa các âm tiết để dễ tô màu thanh điệu.`;
 }
 
-async function runGeminiRequest(ai: GoogleGenAI, model: string, prompt: string) {
-  return ai.interactions.create({
+async function runGeminiRequest(apiKey: string, model: string, prompt: string) {
+  const payload = {
     model,
     input: prompt,
-    tools: [{ type: 'google_search' }],
+    tools: [{ type: 'google_search' as const }],
     generation_config: {
       temperature: 0.4,
     },
     store: false,
-  });
+  };
+
+  // Google AI Studio proxy routes Interactions API under v1beta; fall back to v1 if needed.
+  const aiBeta = new GoogleGenAI({ apiKey, apiVersion: 'v1beta' });
+  try {
+    return await aiBeta.interactions.create(payload);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/404|unsupported.*path|v1beta/i.test(msg)) {
+      const aiV1 = new GoogleGenAI({ apiKey });
+      return await aiV1.interactions.create(payload);
+    }
+    throw err;
+  }
 }
 
 function extractGroundingSources(interaction: unknown): GroundingSource[] {
@@ -173,17 +186,16 @@ export async function analyzeChineseQuery(
     throw new Error('MISSING_API_KEY');
   }
 
-  const ai = new GoogleGenAI({ apiKey });
   const prompt = buildLookupPrompt(query, options?.askNewStoryForChar);
 
   let interaction;
   try {
-    interaction = await runGeminiRequest(ai, PRIMARY_MODEL, prompt);
+    interaction = await runGeminiRequest(apiKey, PRIMARY_MODEL, prompt);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     // Fallback to fast model if primary model is unavailable on the user's tier
     if (/not found|404|unsupported|permission/i.test(msg)) {
-      interaction = await runGeminiRequest(ai, FALLBACK_MODEL, prompt);
+      interaction = await runGeminiRequest(apiKey, FALLBACK_MODEL, prompt);
     } else {
       throw err;
     }
